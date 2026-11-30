@@ -2164,9 +2164,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                                             ),
                                             Text(
                                               // "Monthly maintenance status",
-                                              "Service charge to be paid to Ascent",
+                                              "Monthly care charge for this property",
                                               style: GoogleFonts.outfit(
-                                                fontSize: 17.sp,
+                                                fontSize: 15.sp,
                                                 fontWeight: FontWeight.w500,
                                                 color: const Color(0xFF777777),
                                                 letterSpacing: -0.2,
@@ -2208,17 +2208,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                                   Row(
                                     children: [
                                       Expanded(
-                                        child: _paymentAmountBox(
-                                          // name: 'Outstanding',
-                                          name: 'Pending',
-                                          value:
-                                              ownerDashboard
-                                                  .data
-                                                  ?.widgets
-                                                  ?.maintenancePayment
-                                                  ?.outstanding
-                                                  .toString() ??
-                                              "0",
+                                        child: _serviceChargeStatusBox(
+                                          ownerDashboard
+                                              .data
+                                              ?.widgets
+                                              ?.maintenancePayment,
                                         ),
                                       ),
                                       // SizedBox(width: 12.w),
@@ -2276,9 +2270,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                                     children: [
                                       Text(
                                         // "Maintenance charges",
-                                        "Service charges",
+                                        "Bills & payments",
                                         style: GoogleFonts.outfit(
-                                          fontSize: 17.sp,
+                                          fontSize: 15.sp,
                                           fontWeight: FontWeight.w500,
                                           color: const Color(0xFF777777),
                                         ),
@@ -3162,6 +3156,104 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  /// Ascent Service Charge card: saaf status (bill nahi bana / sab paid / itna dena hai)
+  Widget _serviceChargeStatusBox(MaintenancePayment? mp) {
+    final due = (mp?.outstanding ?? 0).toDouble();
+    String money(double v) =>
+        "₹${v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toStringAsFixed(2)}";
+
+    // Server ka state; purana server ho to outstanding / status se andaza
+    String state = (mp?.chargeState ?? '').trim();
+    if (state.isEmpty) {
+      if (due > 0) {
+        state = 'pending';
+      } else if ((mp?.status ?? '').toLowerCase().contains('not billed') ||
+          mp?.isApplicable == false) {
+        state = 'no_bills';
+      } else {
+        state = 'all_paid';
+      }
+    }
+
+    late final IconData icon;
+    late final Color color;
+    late final String title;
+    late final String text;
+    switch (state) {
+      case 'pending':
+        icon = Icons.error_outline;
+        color = (mp?.overdueCount ?? 0) > 0
+            ? const Color(0xFFC62828)
+            : const Color(0xFFA57628);
+        title = mp?.cardTitle ?? "${money(due)} to pay";
+        text = mp?.cardText ?? "Please pay your pending bill.";
+        break;
+      case 'all_paid':
+        icon = Icons.check_circle_outline;
+        color = const Color(0xFF1E7E50);
+        title = mp?.cardTitle ?? "All paid";
+        text = mp?.cardText ?? "Nothing to pay now.";
+        break;
+      case 'not_applicable':
+        icon = Icons.info_outline;
+        color = const Color(0xFF777777);
+        title = mp?.cardTitle ?? "No charge";
+        text = mp?.cardText ?? "No service charge applies to this property.";
+        break;
+      default: // no_bills
+        icon = Icons.receipt_long_outlined;
+        color = const Color(0xFF777777);
+        title = mp?.cardTitle ?? "No bills yet";
+        text = mp?.cardText ?? "Your service charge bill has not been generated yet.";
+    }
+
+    return Container(
+      padding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 10.h),
+      decoration: BoxDecoration(
+        color: color.withOpacity(0.06),
+        border: Border.all(color: color.withOpacity(0.45), width: 1),
+        borderRadius: BorderRadius.circular(6.r),
+      ),
+      child: Row(
+        children: [
+          Icon(icon, size: 24.sp, color: color),
+          SizedBox(width: 10.w),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: GoogleFonts.outfit(
+                    fontSize: 17.sp,
+                    fontWeight: FontWeight.w600,
+                    color: state == 'pending' ? color : const Color(0xFF101C16),
+                    letterSpacing: -0.2,
+                  ),
+                ),
+                SizedBox(height: 2.h),
+                Text(
+                  text,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: GoogleFonts.outfit(
+                    fontSize: 14.sp,
+                    fontWeight: FontWeight.w400,
+                    color: const Color(0xFF555555),
+                    height: 1.25,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }

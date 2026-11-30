@@ -1959,6 +1959,15 @@ class MaintenancePayment {
   num? overdue;
   num? remaining;
 
+  /// Naye keys (server): no_bills | pending | all_paid | not_applicable
+  String? chargeState;
+  int? billCount;
+  int? unpaidCount;
+  int? paidCount;
+  int? overdueCount;
+  String? cardTitle;
+  String? cardText;
+
   MaintenancePayment({
     this.isApplicable,
     this.status,
@@ -1968,18 +1977,32 @@ class MaintenancePayment {
     this.upcoming,
     this.overdue,
     this.remaining,
+    this.chargeState,
+    this.billCount,
+    this.unpaidCount,
+    this.paidCount,
+    this.overdueCount,
+    this.cardTitle,
+    this.cardText,
   });
 
   factory MaintenancePayment.fromJson(Map<String, dynamic> json) =>
       MaintenancePayment(
-        isApplicable: json["is_applicable"],
-        status: json["status"],
-        reason: json["reason"],
-        message: json["message"],
+        isApplicable: json["is_applicable"] is bool ? json["is_applicable"] : null,
+        status: json["status"]?.toString(),
+        reason: json["reason"]?.toString(),
+        message: json["message"]?.toString(),
         outstanding: _asNum(json["outstanding"]),
         upcoming: _asNum(json["upcoming"]),
         overdue: _asNum(json["overdue"]),
         remaining: _asNum(json["remaining"]),
+        chargeState: json["charge_state"]?.toString(),
+        billCount: _asNum(json["bill_count"])?.toInt(),
+        unpaidCount: _asNum(json["unpaid_count"])?.toInt(),
+        paidCount: _asNum(json["paid_count"])?.toInt(),
+        overdueCount: _asNum(json["overdue_count"])?.toInt(),
+        cardTitle: json["card_title"]?.toString(),
+        cardText: json["card_text"]?.toString(),
       );
 
   Map<String, dynamic> toJson() => {
@@ -1991,6 +2014,13 @@ class MaintenancePayment {
     "upcoming": upcoming,
     "overdue": overdue,
     "remaining": remaining,
+    "charge_state": chargeState,
+    "bill_count": billCount,
+    "unpaid_count": unpaidCount,
+    "paid_count": paidCount,
+    "overdue_count": overdueCount,
+    "card_title": cardTitle,
+    "card_text": cardText,
   };
 }
 
