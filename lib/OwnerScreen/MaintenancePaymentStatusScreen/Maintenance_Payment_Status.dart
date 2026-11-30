@@ -643,6 +643,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:property_care/OwnerScreen/MaintenancePaymentStatusScreen/Provider/maintenancePaymentStatusProvider.dart';
+import 'package:property_care/OwnerScreen/MaintenancePaymentStatusScreen/Provider/ascentPayInfoProvider.dart';
+import 'package:property_care/OwnerScreen/MaintenancePaymentStatusScreen/AscentOnlinePaymentSheet.dart';
 import 'package:property_care/core/constant/appColor.dart';
 
 class MaintenancePaymentStatus extends ConsumerStatefulWidget {
@@ -660,6 +662,9 @@ class _MaintenancePaymentStatusState
     final maintenancePaymentStatusState = ref.watch(
       maintenancePaymentStatusProvider,
     );
+    // Home Care Ascent charge ka online payment (Pay Now) - info na mile to button nahi dikhta
+    final payInfo =
+        ref.watch(ascentPayInfoProvider).valueOrNull ?? AscentPayInfo.none;
     return Scaffold(
       backgroundColor: AppColors.scaffoldBg,
       appBar: AppBar(
@@ -846,6 +851,10 @@ class _MaintenancePaymentStatusState
                       ],
                     ),
                   ),
+                  if (payInfo.isAvailable && payInfo.propertyId != null) ...[
+                    SizedBox(height: 14.h),
+                    _payNowCard(context, payInfo),
+                  ],
                   SizedBox(height: 20.h),
                   Text(
                     "Current Status",
@@ -927,13 +936,21 @@ class _MaintenancePaymentStatusState
                   if (monthlyRecords.isNotEmpty)
                     ...List.generate(monthlyRecords.length, (index) {
                       final item = monthlyRecords[index];
+                      // API ke keys: month_year / due_text (pehle 'month' / 'sub_title' padhta tha
+                      // jo API bhejti hi nahi -> "Record 1" dikhta tha)
                       final month =
-                          (item is Map ? item['month'] ?? item['title'] : null)
+                          (item is Map
+                                  ? item['month'] ??
+                                        item['month_year'] ??
+                                        item['title']
+                                  : null)
                               ?.toString() ??
                           "Record ${index + 1}";
                       final subTitle =
                           (item is Map
-                                  ? item['sub_title'] ?? item['due_date']
+                                  ? item['sub_title'] ??
+                                        item['due_text'] ??
+                                        item['due_date']
                                   : null)
                               ?.toString() ??
                           "";
@@ -946,22 +963,47 @@ class _MaintenancePaymentStatusState
                               gstValue > 0)
                           ? " • incl. GST ₹$gstValue"
                           : "";
-                      final status =
+                      final rawStatus =
                           (item is Map ? item['status'] : null)?.toString() ??
                           "Unpaid";
+                      // Baaki bill par asli haal: Outstanding / Overdue / Defaulter (+ partial balance)
+                      final careLabel = item is Map
+                          ? item['care_status_label']?.toString()
+                          : null;
+                      final status =
+                          rawStatus.toLowerCase() != "paid" &&
+                              careLabel != null &&
+                              careLabel.isNotEmpty
+                          ? careLabel
+                          : rawStatus;
                       final amount =
                           (item is Map
                                   ? item['formatted_amount'] ?? item['amount']
                                   : null)
                               ?.toString() ??
                           "0";
-                      final isPaid = status.toLowerCase() == "paid";
+                      final isPaid = rawStatus.toLowerCase() == "paid";
+                      // Partial payment: kitna baaki hai woh bhi dikhe
+                      final outstanding = item is Map
+                          ? item['outstanding']
+                          : null;
+                      final amountNum = item is Map ? item['amount'] : null;
+                      final showBalance =
+                          !isPaid &&
+                          outstanding is num &&
+                          amountNum is num &&
+                          outstanding > 0 &&
+                          outstanding < amountNum;
                       final rightTitle =
                           (item is Map ? item['right_title'] : null)
-                              ?.toString();
+                              ?.toString() ??
+                          (showBalance ? "Balance" : null);
                       final rightValue =
                           (item is Map ? item['right_value'] : null)
-                              ?.toString();
+                              ?.toString() ??
+                          (showBalance
+                              ? item['formatted_outstanding']?.toString()
+                              : null);
 
                       return Padding(
                         padding: EdgeInsets.only(bottom: 10.h),
@@ -1087,6 +1129,103 @@ class _MaintenancePaymentStatusState
             child: CircularProgressIndicator(color: AppColors.heading),
           );
         },
+      ),
+    );
+  }
+
+  /// Home Care: Ascent service charge online bharne ka card
+  Widget _payNowCard(BuildContext context, AscentPayInfo info) {
+    return Container(
+      width: double.infinity,
+      padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 14.h),
+      decoration: BoxDecoration(
+        color: const Color(0xffB8860B).withValues(alpha: 0.08),
+        border: Border.all(
+          color: const Color(0xffB8860B).withValues(alpha: 0.5),
+        ),
+        borderRadius: BorderRadius.circular(10.r),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      "Pay online",
+                      style: GoogleFonts.outfit(
+                        fontSize: 16.sp,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.heading,
+                      ),
+                    ),
+                    SizedBox(height: 2.h),
+                    Text(
+                      info.pendingCount > 1
+                          ? "${info.pendingCount} months pending • UPI, Card, Net Banking"
+                          : "UPI, Card, Net Banking",
+                      style: GoogleFonts.outfit(
+                        fontSize: 13.sp,
+                        color: const Color.fromRGBO(42, 41, 51, 0.65),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Text(
+                info.formattedTotalDue,
+                style: GoogleFonts.outfit(
+                  fontSize: 17.sp,
+                  fontWeight: FontWeight.w700,
+                  color: const Color(0xffB8860B),
+                ),
+              ),
+            ],
+          ),
+          SizedBox(height: 12.h),
+          SizedBox(
+            height: 46.h,
+            child: ElevatedButton.icon(
+              onPressed: () async {
+                final done = await showAscentOnlinePaymentSheet(
+                  context,
+                  propertyId: info.propertyId!,
+                  propertyName: info.propertyName,
+                  totalDue: info.totalDue,
+                  allowPartial: info.allowPartial,
+                  minAmount: info.minAmount,
+                );
+                if (done == true) {
+                  ref.invalidate(maintenancePaymentStatusProvider);
+                  ref.invalidate(ascentPayInfoProvider);
+                }
+              },
+              icon: Icon(
+                Icons.credit_card_rounded,
+                size: 18.sp,
+                color: Colors.white,
+              ),
+              label: Text(
+                "Pay Now",
+                style: GoogleFonts.outfit(
+                  fontSize: 16.sp,
+                  fontWeight: FontWeight.w600,
+                  color: Colors.white,
+                ),
+              ),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.heading,
+                elevation: 0,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10.r),
+                ),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
