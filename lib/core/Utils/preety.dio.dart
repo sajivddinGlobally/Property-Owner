@@ -11,6 +11,43 @@ import 'package:property_care/core/Utils/showMessage.dart';
 
 bool _isRedirectingToLogin = false;
 
+/// 403 + account inactive (backend: code = account_inactive, ya purana message)
+bool _isAccountInactive(Response? response) {
+  if (response?.statusCode != 403) return false;
+  final data = response?.data;
+  if (data is! Map) return false;
+  if (data['code']?.toString() == 'account_inactive' ||
+      data['force_logout'] == true) {
+    return true;
+  }
+  final msg = (data['message'] ?? '').toString().toLowerCase();
+  return msg.contains('account is inactive');
+}
+
+/// Token + selected property hatao aur Login screen par bhejo (ek hi baar, chahe kai API fail hon)
+Future<void> _forceLogoutToLogin(String message) async {
+  try {
+    final box = Hive.isBoxOpen("userdata")
+        ? Hive.box("userdata")
+        : await Hive.openBox("userdata");
+    await box.delete("token");
+    await box.delete("selected_property_id");
+  } catch (e) {
+    log("Logout cleanup error: $e");
+  }
+
+  if (_isRedirectingToLogin) return;
+  _isRedirectingToLogin = true;
+  showErrorSnackBar(message);
+  navigatorKey.currentState?.pushAndRemoveUntil(
+    CupertinoPageRoute(builder: (_) => const LoginScreen()),
+    (route) => false,
+  );
+  Future.delayed(const Duration(seconds: 2), () {
+    _isRedirectingToLogin = false;
+  });
+}
+
 Dio createDio() {
   Dio dio = Dio(
     // BaseOptions(
@@ -52,28 +89,19 @@ Dio createDio() {
       onError: (DioException error, handler) async {
         if (error.response?.statusCode == 401) {
           log("Token expired / Unauthenticated");
+          await _forceLogoutToLogin("Session expired. Please log in again.");
+          return handler.next(error);
+        }
 
-          final box = Hive.isBoxOpen("userdata")
-              ? Hive.box("userdata")
-              : await Hive.openBox("userdata");
-
-          // Token remove
-          await box.delete("token");
-
-          if (!_isRedirectingToLogin) {
-            _isRedirectingToLogin = true;
-            showErrorSnackBar("Session expired. Please log in again.");
-            // Login screen par bhejo
-            navigatorKey.currentState?.pushAndRemoveUntil(
-              CupertinoPageRoute(builder: (_) => const LoginScreen()),
-              (route) => false,
-            );
-
-            Future.delayed(const Duration(seconds: 2), () {
-              _isRedirectingToLogin = false;
-            });
-          }
-
+        // Admin ne account Inactive kar diya -> turant logout + login screen
+        // (sirf "inactive" wala 403; role / permission wala 403 pehle jaisa hi)
+        if (_isAccountInactive(error.response)) {
+          log("Account inactive -> force logout");
+          final data = error.response?.data;
+          final msg = (data is Map && data['message'] != null)
+              ? data['message'].toString()
+              : "Your account is inactive. Please contact administration.";
+          await _forceLogoutToLogin(msg);
           return handler.next(error);
         }
         String message = "Something went wrong";

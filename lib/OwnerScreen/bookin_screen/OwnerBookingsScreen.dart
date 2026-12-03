@@ -239,6 +239,8 @@ class _OwnerBookingsScreenState extends ConsumerState<OwnerBookingsScreen> {
       initialDateRange: initial,
       helpText: "Choose report dates",
       saveText: "Show",
+      // Sirf calendar se chunna (pencil se type karke koi bhi date nahi)
+      initialEntryMode: DatePickerEntryMode.calendarOnly,
     );
     if (range != null) {
       await _loadReport(_iso(range.start), _iso(range.end));

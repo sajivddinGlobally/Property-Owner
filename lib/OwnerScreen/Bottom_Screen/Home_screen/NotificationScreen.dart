@@ -414,6 +414,9 @@ class _NotificationscreenState extends ConsumerState<Notificationscreen> {
       tag: tag.isEmpty ? "General" : tag,
       icon: _getNotificationIcon(item.iconType),
       unread: unread,
+      // Emergency / high alert / announcement -> laal; asli emergency -> danger icon
+      urgent: NotifTheme.isUrgent(tag: item.tag, type: item.type, title: item.title, flag: item.isUrgent, overdue: item.isOverdue),
+      danger: NotifTheme.isEmergency(tag: item.tag, type: item.type, title: item.title, flag: item.isEmergency, overdue: item.isOverdue),
       onTap: () {
         if (item.id != null && item.isRead == false) {
           _markUnreadNotifications([item.id.toString()]);

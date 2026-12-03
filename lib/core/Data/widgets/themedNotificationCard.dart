@@ -19,6 +19,40 @@ class NotifTheme {
   );
 
   static Color chipText(bool selected) => selected ? cream : black;
+
+  /// Emergency / Announcement / Low stock: laal (red) card
+  static const Color red = Color(0xFFDC2626);
+  static const Color redDark = Color(0xFFB91C1C);
+  static const Color redBg = Color(0xFFFEF2F2);
+
+  static final RegExp _dangerWords = RegExp(
+    r'\b(emergency|sos|urgent|critical|high priority|high alert|overdue|defaulter|out of stock|low stock|fire|panic|security alert|danger)\b',
+    caseSensitive: false,
+  );
+
+  /// Asli emergency / high alert (kisi bhi module ka) -> laal + danger icon
+  static bool isEmergency({String? tag, String? type, String? title, bool? flag, bool? overdue}) {
+    if (flag == true || overdue == true) return true;
+    final t = (tag ?? '').toLowerCase();
+    final ty = (type ?? '').toLowerCase();
+    final ti = title ?? '';
+    if (t == 'emergency') return true;
+    for (final w in ['emergency', 'sos', 'urgent', 'critical', 'high_alert', 'high_priority', 'payment_reminder', 'security_alert']) {
+      if (ty.contains(w)) return true;
+    }
+    return ti.contains('🚨') || _dangerWords.hasMatch(ti);
+  }
+
+  /// Kaunsa notification laal dikhe: Emergency / high alert + Announcement
+  static bool isUrgent({String? tag, String? type, String? title, bool? flag, bool? overdue}) {
+    if (flag == true) return true;
+    final t = (tag ?? '').toLowerCase();
+    final ty = (type ?? '').toLowerCase();
+    return t == 'announcement' ||
+        ty.contains('announcement') ||
+        (title ?? '').startsWith('📢') ||
+        isEmergency(tag: tag, type: type, title: title, overdue: overdue);
+  }
 }
 
 /// Ek jaisa notification card (Owner / Association / Resident / Guard).
@@ -36,6 +70,12 @@ class ThemedNotificationCard extends StatelessWidget {
   final String? badge;
   final VoidCallback? onTap;
 
+  /// true = laal card (Emergency / Announcement / Low stock). Read ho jaane par bhi laal patti + tag rehta hai.
+  final bool urgent;
+
+  /// true = danger icon (warning triangle) - sirf asli emergency / high alert
+  final bool danger;
+
   const ThemedNotificationCard({
     super.key,
     required this.title,
@@ -46,11 +86,19 @@ class ThemedNotificationCard extends StatelessWidget {
     required this.unread,
     this.badge,
     this.onTap,
+    this.urgent = false,
+    this.danger = false,
   });
 
   @override
   Widget build(BuildContext context) {
     final highlight = unread || (badge != null && badge!.isNotEmpty);
+    // Laal (urgent) ya normal gold theme
+    final accent = urgent ? NotifTheme.red : NotifTheme.gold;
+    final cardBg = urgent
+        ? (unread ? NotifTheme.redBg : Colors.white)
+        : (highlight ? NotifTheme.unreadBg : Colors.white);
+    final showBar = urgent || highlight;
     return GestureDetector(
       onTap: onTap,
       behavior: HitTestBehavior.opaque,
@@ -58,10 +106,10 @@ class ThemedNotificationCard extends StatelessWidget {
         width: double.infinity,
         margin: EdgeInsets.only(bottom: 12.h),
         decoration: BoxDecoration(
-          color: highlight ? NotifTheme.unreadBg : Colors.white,
+          color: cardBg,
           border: Border.all(
-            color: highlight
-                ? NotifTheme.gold.withOpacity(0.55)
+            color: (urgent || highlight)
+                ? accent.withOpacity(urgent ? 0.6 : 0.55)
                 : NotifTheme.border,
             width: 1,
           ),
@@ -82,7 +130,7 @@ class ThemedNotificationCard extends StatelessWidget {
               children: [
                 Container(
                   width: 4.w,
-                  color: highlight ? NotifTheme.gold : Colors.transparent,
+                  color: showBar ? accent : Colors.transparent,
                 ),
                 Expanded(
                   child: Padding(
@@ -94,17 +142,21 @@ class ThemedNotificationCard extends StatelessWidget {
                           width: 40.w,
                           height: 40.w,
                           decoration: BoxDecoration(
-                            color: highlight ? NotifTheme.black : NotifTheme.cream,
+                            color: urgent
+                                ? NotifTheme.red
+                                : (highlight ? NotifTheme.black : NotifTheme.cream),
                             borderRadius: BorderRadius.circular(10.r),
-                            border: highlight
+                            border: (urgent || highlight)
                                 ? null
                                 : Border.all(color: NotifTheme.border),
                           ),
                           child: Center(
                             child: Icon(
-                              icon,
+                              danger ? Icons.warning_amber_rounded : icon,
                               size: 20.sp,
-                              color: highlight ? NotifTheme.gold : NotifTheme.black,
+                              color: urgent
+                                  ? Colors.white
+                                  : (highlight ? NotifTheme.gold : NotifTheme.black),
                             ),
                           ),
                         ),
@@ -146,8 +198,8 @@ class ThemedNotificationCard extends StatelessWidget {
                                         Container(
                                           width: 8.w,
                                           height: 8.w,
-                                          decoration: const BoxDecoration(
-                                            color: NotifTheme.gold,
+                                          decoration: BoxDecoration(
+                                            color: accent,
                                             shape: BoxShape.circle,
                                           ),
                                         ),
@@ -161,7 +213,7 @@ class ThemedNotificationCard extends StatelessWidget {
                                 Container(
                                   padding: EdgeInsets.symmetric(horizontal: 7.w, vertical: 2.5.h),
                                   decoration: BoxDecoration(
-                                    color: NotifTheme.black,
+                                    color: urgent ? NotifTheme.red : NotifTheme.black,
                                     borderRadius: BorderRadius.circular(4.r),
                                   ),
                                   child: Text(
@@ -169,7 +221,7 @@ class ThemedNotificationCard extends StatelessWidget {
                                     style: GoogleFonts.outfit(
                                       fontSize: 10.sp,
                                       fontWeight: FontWeight.w700,
-                                      color: NotifTheme.gold,
+                                      color: urgent ? Colors.white : NotifTheme.gold,
                                       letterSpacing: 0.3,
                                     ),
                                   ),
@@ -192,7 +244,7 @@ class ThemedNotificationCard extends StatelessWidget {
                               Container(
                                 padding: EdgeInsets.symmetric(horizontal: 10.w, vertical: 3.h),
                                 decoration: BoxDecoration(
-                                  color: NotifTheme.gold.withOpacity(0.12),
+                                  color: urgent ? NotifTheme.red : NotifTheme.gold.withOpacity(0.12),
                                   borderRadius: BorderRadius.circular(20.r),
                                 ),
                                 child: Text(
@@ -200,7 +252,7 @@ class ThemedNotificationCard extends StatelessWidget {
                                   style: GoogleFonts.outfit(
                                     fontSize: 12.sp,
                                     fontWeight: FontWeight.w600,
-                                    color: NotifTheme.gold,
+                                    color: urgent ? Colors.white : NotifTheme.gold,
                                   ),
                                 ),
                               ),

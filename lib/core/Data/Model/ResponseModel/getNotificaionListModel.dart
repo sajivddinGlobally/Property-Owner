@@ -95,6 +95,11 @@ class Notification {
     bool? isRead;
     String? createdAt;
     TimeAgo? timeAgo;
+    // Naya: emergency / high alert / announcement -> laal card (backend "is_urgent")
+    bool? isUrgent;
+    // Naya: sirf asli emergency / high alert -> danger icon
+    bool? isEmergency;
+    bool? isOverdue;
 
     Notification({
         this.id,
@@ -107,6 +112,9 @@ class Notification {
         this.isRead,
         this.createdAt,
         this.timeAgo,
+        this.isUrgent,
+        this.isEmergency,
+        this.isOverdue,
     });
 
     factory Notification.fromJson(Map<String, dynamic> json) => Notification(
@@ -120,6 +128,9 @@ class Notification {
         isRead: json["is_read"],
         createdAt: json["created_at"],
         timeAgo: timeAgoValues.map[json["time_ago"]],
+        isUrgent: json["is_urgent"] == true || json["is_urgent"] == 1 || json["is_urgent"] == "true",
+        isEmergency: json["is_emergency"] == true || json["is_emergency"] == 1 || json["is_emergency"] == "true",
+        isOverdue: json["is_overdue"] == true || json["is_overdue"] == 1 || json["is_overdue"] == "true",
     );
 
     Map<String, dynamic> toJson() => {
