@@ -10,7 +10,10 @@ import 'package:property_care/core/Utils/showMessage.dart';
 import 'package:property_care/core/constant/appColor.dart';
 import 'package:intl_phone_field/country_picker_dialog.dart';
 import 'package:intl_phone_field/intl_phone_field.dart';
+import 'package:dio/dio.dart';
 import '../../core/AuthService/AuthServiceProvider.dart';
+import '../../core/AuthService/OtpApi.dart';
+import 'register_otp_screen.dart';
 import 'PrivacyPolicyScreen.dart';
 import 'TermsAndConditionsScreen.dart';
 import 'provider/availableFlatsProvider.dart';
@@ -32,6 +35,58 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   bool isOwnerConfirmPasswordVisible = false;
   bool isLoading = false;
   String? selectedFlatNameNumber;
+
+  // Mobile OTP verify ke baad ka token (register fail ho to dobara OTP na maange)
+  String? _verifyToken;
+  String? _verifiedPhone;
+
+  /// OTP verify hone ke baad account banao. true = account bana (Login par bhej diya).
+  Future<bool> _registerWithToken(
+    String token,
+    String phone10, {
+    bool fromOtpScreen = false,
+  }) async {
+    _verifyToken = token;
+    _verifiedPhone = phone10;
+    try {
+      final service = ref.read(authServiceProvider);
+      final response = await service.register(
+        name: nameController.text.trim(),
+        email: emailController.text.trim(),
+        phone: mobileController.text.trim(),
+        password: passwordController.text.trim(),
+        confirmPassword: confirmPasswordController.text.trim(),
+        propertyNameNumber: "",
+        role: 'property_owner',
+        phoneVerifyToken: token,
+      );
+      if (response.status == true) {
+        _verifyToken = null;
+        _verifiedPhone = null;
+        showSuccessSnackBar(response.message ?? "Account created successfully");
+        if (mounted) {
+          Navigator.of(context).pushAndRemoveUntil(
+            CupertinoPageRoute(builder: (context) => LoginScreen()),
+            (route) => false,
+          );
+        }
+        return true;
+      }
+    } catch (e) {
+      log(e.toString());
+      // Token expire / number match nahi -> agli baar naya OTP
+      if (e is DioException) {
+        final data = e.response?.data;
+        if (data is Map && data["otp_required"] == true) {
+          _verifyToken = null;
+          _verifiedPhone = null;
+          // OTP screen khula hai to band karo - user dobara submit karke naya OTP lega
+          if (fromOtpScreen && mounted) Navigator.of(context).pop();
+        }
+      }
+    }
+    return false;
+  }
 
   final TextEditingController nameController = TextEditingController();
   final TextEditingController mobileController = TextEditingController();
@@ -444,35 +499,62 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                                   );
                                   return;
                                 }
+                                // Mobile OTP (2 Dec 2026): pehle number verify, phir account
+                                final phone10 = OtpApi.normalizePhone(
+                                  mobileController.text.trim(),
+                                );
+                                if (phone10 == null) {
+                                  showErrorSnackBar(
+                                    "OTP verification works with Indian (+91) mobile numbers only",
+                                  );
+                                  return;
+                                }
                                 try {
                                   setState(() {
                                     isLoading = true;
                                   });
-                                  final service = ref.read(authServiceProvider);
-                                  final response = await service.register(
-                                    name: nameController.text.trim(),
-                                    email: emailController.text.trim(),
-                                    phone: mobileController.text.trim(),
-                                    password: passwordController.text.trim(),
-                                    confirmPassword: confirmPasswordController
-                                        .text
-                                        .trim(),
-                                    propertyNameNumber: "",
-                                    role: 'property_owner',
-                                  );
-                                  if (response.status == true) {
-                                    showSuccessSnackBar(
-                                      response.message ?? "Success",
+                                  // Number pehle hi verify (aur badla nahi) -> seedha account
+                                  if (_verifyToken != null &&
+                                      _verifiedPhone == phone10) {
+                                    await _registerWithToken(
+                                      _verifyToken!,
+                                      phone10,
                                     );
-                                    if (context.mounted) {
-                                      Navigator.pushAndRemoveUntil(
-                                        context,
-                                        CupertinoPageRoute(
-                                          builder: (context) => LoginScreen(),
+                                    return;
+                                  }
+                                  final res = await ref
+                                      .read(otpApiProvider)
+                                      .registerSendOtp(phone10);
+                                  if (res["status"] == true &&
+                                      context.mounted) {
+                                    final data = otpData(res);
+                                    showSuccessSnackBar(
+                                      res["message"]?.toString() ?? "OTP sent",
+                                    );
+                                    Navigator.push(
+                                      context,
+                                      CupertinoPageRoute(
+                                        builder: (context) => RegisterOtpScreen(
+                                          phone: phone10,
+                                          phoneMasked:
+                                              data["phone_masked"]
+                                                  ?.toString() ??
+                                              "+91 $phone10",
+                                          resendAfter: otpInt(
+                                            data["resend_after"],
+                                            30,
+                                          ),
+                                          debugOtp: data["debug_otp"]
+                                              ?.toString(),
+                                          onVerified: (token) =>
+                                              _registerWithToken(
+                                                token,
+                                                phone10,
+                                                fromOtpScreen: true,
+                                              ),
                                         ),
-                                        (route) => false,
-                                      );
-                                    }
+                                      ),
+                                    );
                                   }
                                 } catch (e) {
                                   log(e.toString());

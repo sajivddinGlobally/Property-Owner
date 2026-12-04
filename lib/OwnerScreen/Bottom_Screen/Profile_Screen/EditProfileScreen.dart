@@ -15,6 +15,7 @@ import 'package:intl_phone_field/country_picker_dialog.dart';
 import 'package:intl_phone_field/intl_phone_field.dart';
 
 import '../../../core/AuthService/AuthServiceProvider.dart';
+import 'change_phone_screen.dart';
 
 class Editprofilescreen extends ConsumerStatefulWidget {
   const Editprofilescreen({super.key});
@@ -331,6 +332,8 @@ class _EditprofilescreenState extends ConsumerState<Editprofilescreen> {
                       hintText: "Enter Phone Number",
                       controller: phoneController,
                       isReadOnly: true,
+                      // Number sirf OTP se badalta hai (4 Dec 2026)
+                      onChangeTap: isLoading ? null : _openChangePhone,
                     ),
                     SizedBox(height: 14.h),
                     _buildTextfield(
@@ -440,23 +443,57 @@ class _EditprofilescreenState extends ConsumerState<Editprofilescreen> {
     );
   }
 
+  /// Naya number OTP se verify -> server par badal gaya -> field + profile refresh
+  Future<void> _openChangePhone() async {
+    final newPhone = await Navigator.push<String>(
+      context,
+      CupertinoPageRoute(
+        builder: (context) =>
+            ChangePhoneScreen(currentPhone: phoneController.text.trim()),
+      ),
+    );
+    if (newPhone == null || newPhone.isEmpty || !mounted) return;
+    var p = newPhone.trim();
+    if (p.startsWith("+91")) p = p.substring(3).trim();
+    setState(() => phoneController.text = p);
+    ref.invalidate(getProfileProvider);
+  }
+
   Widget _buildPhoneField({
     required String label,
     required String hintText,
     required TextEditingController controller,
     bool isReadOnly = false,
+    VoidCallback? onChangeTap,
   }) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          label,
-          style: GoogleFonts.outfit(
-            fontSize: 15.sp,
-            fontWeight: FontWeight.w700,
-            color: AppColors.heading,
-            letterSpacing: -0.2,
-          ),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Text(
+              label,
+              style: GoogleFonts.outfit(
+                fontSize: 15.sp,
+                fontWeight: FontWeight.w700,
+                color: AppColors.heading,
+                letterSpacing: -0.2,
+              ),
+            ),
+            if (onChangeTap != null)
+              GestureDetector(
+                onTap: onChangeTap,
+                child: Text(
+                  "Change",
+                  style: GoogleFonts.outfit(
+                    fontSize: 14.sp,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.accentGold,
+                  ),
+                ),
+              ),
+          ],
         ),
         SizedBox(height: 7.h),
         IntlPhoneField(
@@ -508,7 +545,10 @@ class _EditprofilescreenState extends ConsumerState<Editprofilescreen> {
                 color: const Color.fromRGBO(0, 0, 0, 0.5),
               ),
               prefixIcon: const Icon(Icons.search, color: Color(0xff101C16)),
-              contentPadding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 10.h),
+              contentPadding: EdgeInsets.symmetric(
+                horizontal: 12.w,
+                vertical: 10.h,
+              ),
               enabledBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(6.r),
                 borderSide: const BorderSide(

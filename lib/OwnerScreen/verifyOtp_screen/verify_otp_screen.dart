@@ -10,12 +10,22 @@ import 'package:pinput/pinput.dart';
 import 'package:property_care/OwnerScreen/verifyOtp_screen/resetPasswordScreen.dart';
 import 'package:property_care/core/constant/appColor.dart';
 
-import '../../core/AuthService/AuthServiceProvider.dart';
+import '../../core/AuthService/OtpApi.dart';
 import '../../core/Utils/showMessage.dart';
 
 class VerifyOtpScreen extends ConsumerStatefulWidget {
+  /// Naam purana hai, ab isme 10 digit mobile number aata hai (forgot password sirf number se)
   final String email;
-  const VerifyOtpScreen({super.key, required this.email});
+  final String? phoneMasked;
+  final int resendAfter;
+  final String? debugOtp; // sirf staging (SMS_DRIVER=log)
+  const VerifyOtpScreen({
+    super.key,
+    required this.email,
+    this.phoneMasked,
+    this.resendAfter = 30,
+    this.debugOtp,
+  });
 
   @override
   ConsumerState<VerifyOtpScreen> createState() => _VerifyOtpScreenState();
@@ -27,9 +37,13 @@ class _VerifyOtpScreenState extends ConsumerState<VerifyOtpScreen> {
   String otp = "";
   Timer? timer;
   int seconds = 30;
+  String? debugOtp;
   final TextEditingController otpController = TextEditingController();
 
   String getMaskedContact() {
+    if (widget.phoneMasked != null && widget.phoneMasked!.isNotEmpty) {
+      return widget.phoneMasked!;
+    }
     final contact = widget.email.trim();
     final isPhone = RegExp(r'^\+?[0-9]+$').hasMatch(contact);
     if (isPhone && contact.length >= 4) {
@@ -41,14 +55,18 @@ class _VerifyOtpScreenState extends ConsumerState<VerifyOtpScreen> {
     return contact;
   }
 
-  void startTimer() {
+  void startTimer([int from = 30]) {
     timer?.cancel();
 
     setState(() {
-      seconds = 30;
+      seconds = from;
     });
 
     timer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      if (!mounted) {
+        timer.cancel();
+        return;
+      }
       if (seconds > 0) {
         setState(() {
           seconds--;
@@ -62,7 +80,10 @@ class _VerifyOtpScreenState extends ConsumerState<VerifyOtpScreen> {
   @override
   void initState() {
     super.initState();
-    startTimer();
+    debugOtp = widget.debugOtp;
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => startTimer(widget.resendAfter),
+    );
   }
 
   @override
@@ -179,6 +200,17 @@ class _VerifyOtpScreenState extends ConsumerState<VerifyOtpScreen> {
                 letterSpacing: -0.2,
               ),
             ),
+            if (debugOtp != null && debugOtp!.isNotEmpty) ...[
+              SizedBox(height: 6.h),
+              Text(
+                "Test mode OTP: $debugOtp",
+                style: GoogleFonts.outfit(
+                  fontSize: 13.sp,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.accentGold,
+                ),
+              ),
+            ],
             SizedBox(height: 28.h),
             Text(
               "ENTER OTP",
@@ -265,12 +297,17 @@ class _VerifyOtpScreenState extends ConsumerState<VerifyOtpScreen> {
                         setState(() {
                           isResending = true;
                         });
-                        final service = ref.read(authServiceProvider);
-                        final response = await service.forgotPassword(
-                          email: widget.email,
-                        );
-                        if (response.status == true) {
-                          startTimer();
+                        final res = await ref
+                            .read(otpApiProvider)
+                            .forgotSendOtp(widget.email);
+                        if (res["status"] == true) {
+                          final data = otpData(res);
+                          otp = "";
+                          otpController.clear();
+                          setState(() {
+                            debugOtp = data["debug_otp"]?.toString();
+                          });
+                          startTimer(otpInt(data["resend_after"], 30));
                           showSuccessSnackBar("Resend OTP Successful");
                         }
                       } catch (e) {
@@ -314,22 +351,40 @@ class _VerifyOtpScreenState extends ConsumerState<VerifyOtpScreen> {
                   onPressed: isLoading
                       ? null
                       : () async {
+                          otp = otpController.text.trim();
+                          if (otp.length != 6) {
+                            showErrorSnackBar(
+                              "Please enter complete 6-digit OTP",
+                            );
+                            return;
+                          }
                           try {
                             setState(() {
                               isLoading = true;
                             });
-                            final service = ref.read(authServiceProvider);
-                            final response = await service.verifyOTP(
-                              email: widget.email,
-                              otp: otp,
-                            );
-                            if (response.status == true) {
+                            final res = await ref
+                                .read(otpApiProvider)
+                                .forgotVerifyOtp(widget.email, otp);
+                            final data = otpData(res);
+                            final token = (data["reset_token"] ?? "")
+                                .toString();
+                            if (res["status"] == true && token.isNotEmpty) {
+                              final accounts = (data["accounts"] is List)
+                                  ? (data["accounts"] as List)
+                                        .whereType<Map>()
+                                        .map(
+                                          (e) => Map<String, dynamic>.from(e),
+                                        )
+                                        .toList()
+                                  : <Map<String, dynamic>>[];
                               if (context.mounted) {
-                                Navigator.push(
+                                Navigator.pushReplacement(
                                   context,
                                   CupertinoPageRoute(
                                     builder: (context) => ResetPasswordScreen(
                                       email: widget.email,
+                                      resetToken: token,
+                                      accounts: accounts,
                                     ),
                                   ),
                                 );

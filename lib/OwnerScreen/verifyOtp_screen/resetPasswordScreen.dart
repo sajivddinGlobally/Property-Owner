@@ -1,5 +1,6 @@
 import 'dart:developer';
 
+import 'package:dio/dio.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -8,11 +9,23 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:property_care/OwnerScreen/login_screen.dart';
 import 'package:property_care/core/constant/appColor.dart';
 import 'package:property_care/core/Utils/showMessage.dart';
-import '../../core/AuthService/AuthServiceProvider.dart';
+import '../../core/AuthService/OtpApi.dart';
 
 class ResetPasswordScreen extends ConsumerStatefulWidget {
+  /// Ab isme 10 digit mobile number aata hai
   final String email;
-  const ResetPasswordScreen({super.key, required this.email});
+
+  /// OTP verify ke baad mila token (iske bina backend reset nahi karta)
+  final String resetToken;
+
+  /// Is number ke saare accounts [{id, name, role, role_label, email_masked}]
+  final List<Map<String, dynamic>> accounts;
+  const ResetPasswordScreen({
+    super.key,
+    required this.email,
+    required this.resetToken,
+    this.accounts = const [],
+  });
 
   @override
   ConsumerState<ResetPasswordScreen> createState() =>
@@ -23,6 +36,118 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
   bool isLoading = false;
   bool isNewPasswordVisible = false;
   bool isConfirmPasswordVisible = false;
+  int? selectedUserId;
+  late List<Map<String, dynamic>> accounts;
+
+  @override
+  void initState() {
+    super.initState();
+    accounts = List<Map<String, dynamic>>.from(widget.accounts);
+    if (accounts.length == 1) selectedUserId = otpInt(accounts.first["id"]);
+  }
+
+  /// Ek number par kai account -> user apna account chune
+  Widget _accountPicker() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          "SELECT YOUR ACCOUNT",
+          style: GoogleFonts.outfit(
+            fontWeight: FontWeight.w700,
+            color: AppColors.heading,
+            fontSize: 15.sp,
+            letterSpacing: -0.2,
+          ),
+        ),
+        SizedBox(height: 6.h),
+        Text(
+          "This mobile number is linked to ${accounts.length} accounts. Choose the one you want to reset.",
+          style: GoogleFonts.outfit(
+            fontWeight: FontWeight.w500,
+            color: const Color(0xff26332D),
+            fontSize: 14.sp,
+          ),
+        ),
+        SizedBox(height: 10.h),
+        ...accounts.map((acc) {
+          final id = otpInt(acc["id"]);
+          final active = id == selectedUserId;
+          final email = (acc["email_masked"] ?? "").toString();
+          return Padding(
+            padding: EdgeInsets.only(bottom: 10.h),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(8.r),
+              onTap: () => setState(() => selectedUserId = id),
+              child: Container(
+                width: double.infinity,
+                padding: EdgeInsets.symmetric(horizontal: 14.w, vertical: 12.h),
+                decoration: BoxDecoration(
+                  color: active
+                      ? AppColors.accentGold.withValues(alpha: 0.10)
+                      : Colors.white,
+                  borderRadius: BorderRadius.circular(8.r),
+                  border: Border.all(
+                    color: active
+                        ? AppColors.accentGold
+                        : const Color.fromRGBO(16, 28, 22, 0.3),
+                    width: active ? 1.5 : 1,
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    Icon(
+                      active
+                          ? Icons.radio_button_checked
+                          : Icons.radio_button_off,
+                      color: active
+                          ? AppColors.accentGold
+                          : const Color(0xff4F5752),
+                      size: 20.sp,
+                    ),
+                    SizedBox(width: 10.w),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            (acc["name"] ?? "Account").toString(),
+                            style: GoogleFonts.outfit(
+                              fontSize: 16.sp,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.heading,
+                            ),
+                          ),
+                          if (email.isNotEmpty)
+                            Text(
+                              email,
+                              style: GoogleFonts.outfit(
+                                fontSize: 13.sp,
+                                fontWeight: FontWeight.w500,
+                                color: const Color(0xff26332D),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                    Text(
+                      (acc["role_label"] ?? acc["role"] ?? "").toString(),
+                      style: GoogleFonts.outfit(
+                        fontSize: 12.sp,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.accentGold,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          );
+        }),
+        SizedBox(height: 18.h),
+      ],
+    );
+  }
 
   final TextEditingController newPasswordController = TextEditingController();
   final TextEditingController confirmPasswordController =
@@ -106,6 +231,7 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
                     ),
                   ),
                   SizedBox(height: 28.h),
+                  if (accounts.length > 1) _accountPicker(),
                   Text(
                     "NEW PASSWORD",
                     style: GoogleFonts.outfit(
@@ -289,9 +415,11 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
                       onPressed: isLoading
                           ? null
                           : () async {
-                              final newPassword = newPasswordController.text.trim();
-                              final confirmPassword =
-                                  confirmPasswordController.text.trim();
+                              final newPassword = newPasswordController.text
+                                  .trim();
+                              final confirmPassword = confirmPasswordController
+                                  .text
+                                  .trim();
 
                               if (newPassword.isEmpty) {
                                 return;
@@ -305,19 +433,37 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
                                 return;
                               }
 
+                              if (newPassword.length < 6) {
+                                showErrorSnackBar(
+                                  "Password must be at least 6 characters",
+                                );
+                                return;
+                              }
+
+                              if (accounts.length > 1 &&
+                                  selectedUserId == null) {
+                                showErrorSnackBar(
+                                  "Please select the account you want to reset",
+                                );
+                                return;
+                              }
+
                               try {
                                 setState(() {
                                   isLoading = true;
                                 });
-                                final service = ref.read(authServiceProvider);
-                                final response = await service.resetPassword(
-                                  newPassword: newPassword,
-                                  confirmPassword: confirmPassword,
-                                  email: widget.email,
-                                );
-                                if (response.status == true) {
+                                final res = await ref
+                                    .read(otpApiProvider)
+                                    .resetPassword(
+                                      phone: widget.email,
+                                      resetToken: widget.resetToken,
+                                      userId: selectedUserId,
+                                      newPassword: newPassword,
+                                      confirmPassword: confirmPassword,
+                                    );
+                                if (res["status"] == true) {
                                   showSuccessSnackBar(
-                                    response.message ??
+                                    res["message"]?.toString() ??
                                         "Password reset successfully",
                                   );
                                   if (context.mounted) {
@@ -333,6 +479,32 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
                                 }
                               } catch (e) {
                                 log(e.toString());
+                                // Backend ne accounts list bheji (kai account) -> chunne do
+                                if (e is DioException) {
+                                  final body = e.response?.data;
+                                  final list =
+                                      (body is Map && body["data"] is Map)
+                                      ? (body["data"]["accounts"])
+                                      : null;
+                                  if (list is List &&
+                                      list.length > 1 &&
+                                      mounted) {
+                                    setState(() {
+                                      accounts = list
+                                          .whereType<Map>()
+                                          .map(
+                                            (x) => Map<String, dynamic>.from(x),
+                                          )
+                                          .toList();
+                                    });
+                                  }
+                                  // Token expire -> wapas OTP lene bhejo
+                                  if (body is Map &&
+                                      body["otp_required"] == true &&
+                                      context.mounted) {
+                                    Navigator.pop(context);
+                                  }
+                                }
                               } finally {
                                 if (mounted) {
                                   setState(() {

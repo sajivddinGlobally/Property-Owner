@@ -119,6 +119,7 @@ class AuthService {
     required String role,
     required String propertyNameNumber,
     required String confirmPassword,
+    String? phoneVerifyToken,
   }) async {
     try {
       final body = RegisterBodyModel(
@@ -129,6 +130,7 @@ class AuthService {
         role: role,
         propertyNameNumber: propertyNameNumber,
         confirmPassword: confirmPassword,
+        phoneVerifyToken: phoneVerifyToken,
       );
       final response = await api.register(body);
       return response;
