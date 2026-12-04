@@ -702,12 +702,17 @@ class _AddPropertyFormScreenState extends ConsumerState<AddPropertyFormScreen> {
                             ),
                             SizedBox(height: 14.h),
                           ],
-                          // 7. Location
-                          fieldLabel("Location (Optional)"),
+                          // 7. Location (zaroori - map pin se apne aap bharta hai)
+                          fieldLabel("Location *"),
                           customTextField(
                             controller: _locationController,
-                            hintText:
-                                "Enter Location (e.g. Tower D, Green Valley)",
+                            hintText: "Set the pin on the map below",
+                            validator: (value) {
+                              if (value == null || value.trim().isEmpty) {
+                                return "Please enter the property location (set the pin on the map to fill it)";
+                              }
+                              return null;
+                            },
                           ),
                           SizedBox(height: 14.h),
                           // Exact map location (zaroori)
@@ -1078,12 +1083,16 @@ class _AddPropertyFormScreenState extends ConsumerState<AddPropertyFormScreen> {
         decoration: BoxDecoration(
           color: Colors.white,
           borderRadius: BorderRadius.circular(14.r),
-          border: Border.all(color: has ? AppColors.green : AppColors.borderLight),
+          border: Border.all(
+            color: has ? AppColors.green : AppColors.borderLight,
+          ),
         ),
         child: Row(
           children: [
-            Icon(has ? Icons.where_to_vote : Icons.add_location_alt_outlined,
-                color: has ? AppColors.green : AppColors.red),
+            Icon(
+              has ? Icons.where_to_vote : Icons.add_location_alt_outlined,
+              color: has ? AppColors.green : AppColors.red,
+            ),
             SizedBox(width: 10.w),
             Expanded(
               child: Column(
@@ -1091,14 +1100,21 @@ class _AddPropertyFormScreenState extends ConsumerState<AddPropertyFormScreen> {
                 children: [
                   Text(
                     has ? "Location pinned" : "Set exact location on map",
-                    style: GoogleFonts.outfit(fontSize: 15.sp, fontWeight: FontWeight.w600, color: AppColors.heading),
+                    style: GoogleFonts.outfit(
+                      fontSize: 15.sp,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.heading,
+                    ),
                   ),
                   SizedBox(height: 2.h),
                   Text(
                     has
                         ? "Pin: ${_pin!.latitude.toStringAsFixed(6)}, ${_pin!.longitude.toStringAsFixed(6)} · Tap to change\nStaff can check in within 150 m of this pin"
                         : "Staff can check in only within 150 m of this pin",
-                    style: GoogleFonts.outfit(fontSize: 12.sp, color: AppColors.textSecondary),
+                    style: GoogleFonts.outfit(
+                      fontSize: 12.sp,
+                      color: AppColors.textSecondary,
+                    ),
                   ),
                 ],
               ),

@@ -7,7 +7,6 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:hive_flutter/adapters.dart';
 import 'package:intl/intl.dart';
 import 'package:property_care/OwnerScreen/AIPropertyAssistant_Screen/AIProperty_Assistant_Screen.dart';
-import 'package:property_care/OwnerScreen/Audit_Report/AuditReprot_Screen.dart';
 import 'package:property_care/OwnerScreen/Bottom_Screen/Complaint_Screen/Complaints_screen.dart';
 import 'package:property_care/OwnerScreen/Bottom_Screen/Document_Screen/document_screen.dart';
 import 'package:property_care/OwnerScreen/Bottom_Screen/Home_screen/NotificationScreen.dart';
@@ -875,6 +874,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                                         return Text(
                                           "${_formatPropertyType(ownerDashboard.data?.property?.type)} ${ownerDashboard.data?.property?.nameNumber ?? ''} $suffix"
                                               .trim(),
+                                          maxLines: 2,
+                                          overflow: TextOverflow.ellipsis,
                                           style: GoogleFonts.outfit(
                                             fontWeight: FontWeight.w500,
                                             fontSize: 17.sp,
@@ -1834,11 +1835,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                           // ),
                           GestureDetector(
                             onTap: () {
+                              // Property Report card inspection data dikhata hai,
+                              // isliye tap par Inspection Reports hi khulein (Audit nahi)
                               Navigator.push(
                                 context,
                                 CupertinoPageRoute(
                                   builder: (context) =>
-                                      const AuditreprotScreen(),
+                                      const InspectionReportScreen(),
                                 ),
                               );
                             },
@@ -2873,6 +2876,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       padding: EdgeInsets.symmetric(vertical: 6.h),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
             label,
@@ -2883,6 +2887,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               letterSpacing: -0.2,
             ),
           ),
+          SizedBox(width: 16.w),
           if (isStatus)
             Container(
               padding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 4.h),
@@ -2901,13 +2906,19 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               ),
             )
           else
-            Text(
-              value,
-              style: GoogleFonts.outfit(
-                fontSize: 16.sp,
-                fontWeight: FontWeight.w500,
-                color: const Color(0xFF101C16),
-                letterSpacing: -0.2,
+            // Badi location/value ko wrap karo, screen ke bahar overflow na ho
+            Flexible(
+              child: Text(
+                value,
+                textAlign: TextAlign.right,
+                maxLines: 3,
+                overflow: TextOverflow.ellipsis,
+                style: GoogleFonts.outfit(
+                  fontSize: 16.sp,
+                  fontWeight: FontWeight.w500,
+                  color: const Color(0xFF101C16),
+                  letterSpacing: -0.2,
+                ),
               ),
             ),
         ],
@@ -3131,6 +3142,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   SizedBox(height: 5.h),
                   Text(
                     subtitle,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
                     style: GoogleFonts.outfit(
                       fontSize: 15.sp,
                       color: Color.fromRGBO(42, 41, 51, 0.7),
@@ -3208,7 +3221,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         icon = Icons.receipt_long_outlined;
         color = const Color(0xFF777777);
         title = mp?.cardTitle ?? "No bills yet";
-        text = mp?.cardText ?? "Your service charge bill has not been generated yet.";
+        text =
+            mp?.cardText ??
+            "Your service charge bill has not been generated yet.";
     }
 
     return Container(

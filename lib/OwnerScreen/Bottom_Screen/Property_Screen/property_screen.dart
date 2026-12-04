@@ -803,7 +803,37 @@ class _PropertyScreenState extends ConsumerState<PropertyScreen> {
         error: (error, stackTrace) {
           log(error.toString());
           log(stackTrace.toString());
-          return Center(child: Text("Something went wrong"));
+          return Center(
+            child: Padding(
+              padding: EdgeInsets.symmetric(horizontal: 24.w),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    "Unable to load property details",
+                    textAlign: TextAlign.center,
+                    style: GoogleFonts.outfit(
+                      fontSize: 16.sp,
+                      fontWeight: FontWeight.w500,
+                      color: AppColors.heading,
+                    ),
+                  ),
+                  SizedBox(height: 12.h),
+                  TextButton(
+                    onPressed: () => ref.invalidate(propertyDetailsProvider),
+                    child: Text(
+                      "Retry",
+                      style: GoogleFonts.outfit(
+                        fontSize: 15.sp,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.heading,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
         },
         loading: () =>
             Center(child: CircularProgressIndicator(color: AppColors.heading)),
@@ -822,6 +852,7 @@ class _PropertyScreenState extends ConsumerState<PropertyScreen> {
       child: Row(
         children: [
           Expanded(
+            flex: 2,
             child: Container(
               padding: EdgeInsets.symmetric(horizontal: 15.w),
               decoration: BoxDecoration(
@@ -845,27 +876,31 @@ class _PropertyScreenState extends ConsumerState<PropertyScreen> {
               ),
             ),
           ),
-          Container(
-            height: double.infinity,
-            padding: EdgeInsets.symmetric(horizontal: 16.w),
-            decoration: BoxDecoration(
-              border: showBottomBorder
-                  ? const Border(
-                      bottom: BorderSide(color: Color(0xFFC8C8C1), width: 1),
-                    )
-                  : null,
-            ),
-            alignment: Alignment.centerRight,
-            child: Text(
-              value,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              textAlign: TextAlign.right,
-              style: GoogleFonts.outfit(
-                fontSize: 16.sp,
-                fontWeight: FontWeight.w700,
-                color: AppColors.heading,
-                letterSpacing: -0.24,
+          // Long value (location etc.) ko width limit do, warna Row overflow karta hai
+          Flexible(
+            flex: 3,
+            child: Container(
+              height: double.infinity,
+              padding: EdgeInsets.symmetric(horizontal: 16.w),
+              decoration: BoxDecoration(
+                border: showBottomBorder
+                    ? const Border(
+                        bottom: BorderSide(color: Color(0xFFC8C8C1), width: 1),
+                      )
+                    : null,
+              ),
+              alignment: Alignment.centerRight,
+              child: Text(
+                value,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.right,
+                style: GoogleFonts.outfit(
+                  fontSize: 16.sp,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.heading,
+                  letterSpacing: -0.24,
+                ),
               ),
             ),
           ),
