@@ -75,6 +75,9 @@ abstract class ApiStateNetwork {
     @Part(name: "occupancy_status") String? occupancyStatus,
     // Earn n Care: owner ka share (%)
     @Part(name: "owner_share_percent") String? ownerSharePercent,
+    // Exact map pin (staff check-in isi se)
+    @Part(name: "latitude") String? latitude,
+    @Part(name: "longitude") String? longitude,
   );
 
   @GET("/api/v1/auth/available-flats")

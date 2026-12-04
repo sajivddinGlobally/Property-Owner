@@ -17,6 +17,8 @@ import 'package:property_care/core/AuthService/AuthServiceProvider.dart';
 import 'package:property_care/core/Utils/preety.dio.dart';
 import 'package:property_care/core/Utils/showMessage.dart';
 import 'package:property_care/core/constant/appColor.dart';
+import 'package:property_care/core/Utils/mapPinPickerScreen.dart';
+import 'package:latlong2/latlong.dart';
 
 import 'Provider/getAssignedProvider.dart';
 
@@ -49,6 +51,8 @@ class _AddPropertyFormScreenState extends ConsumerState<AddPropertyFormScreen> {
   final TextEditingController _monthlyMaintenanceFeeController =
       TextEditingController();
   final TextEditingController _locationController = TextEditingController();
+  // Exact map pin (zaroori) - staff check-in isi se
+  LatLng? _pin;
   final TextEditingController _areaController = TextEditingController();
   // Earn n Care: owner ka share (%) - booking mein yahi lagta hai
   final TextEditingController _ownerShareController = TextEditingController();
@@ -190,6 +194,10 @@ class _AddPropertyFormScreenState extends ConsumerState<AddPropertyFormScreen> {
     if (!_formKey.currentState!.validate()) {
       return;
     }
+    if (_pin == null) {
+      showErrorSnackBar("Please set the exact property location on the map.");
+      return;
+    }
 
     setState(() {
       _isLoading = true;
@@ -239,6 +247,8 @@ class _AddPropertyFormScreenState extends ConsumerState<AddPropertyFormScreen> {
         ownerSharePercent: _selectedCarePackage == "earn_n_care"
             ? _ownerShareController.text.trim()
             : null,
+        latitude: _pin?.latitude,
+        longitude: _pin?.longitude,
       );
       if (res.status == true) {
         var box = Hive.box("userdata");
@@ -700,6 +710,10 @@ class _AddPropertyFormScreenState extends ConsumerState<AddPropertyFormScreen> {
                                 "Enter Location (e.g. Tower D, Green Valley)",
                           ),
                           SizedBox(height: 14.h),
+                          // Exact map location (zaroori)
+                          fieldLabel("Exact Property Location *"),
+                          _pinTile(),
+                          SizedBox(height: 14.h),
                           // 8. Area
                           fieldLabel("Area (Optional)"),
                           customTextField(
@@ -1035,6 +1049,63 @@ class _AddPropertyFormScreenState extends ConsumerState<AddPropertyFormScreen> {
           );
         }).toList(),
         onChanged: onChanged,
+      ),
+    );
+  }
+
+  /// Map pin: set / change. Staff sirf isi pin ke paas check-in kar sakta hai.
+  Widget _pinTile() {
+    final has = _pin != null;
+    return InkWell(
+      borderRadius: BorderRadius.circular(14.r),
+      onTap: () async {
+        final picked = await Navigator.push<PinResult>(
+          context,
+          CupertinoPageRoute(builder: (_) => MapPinPickerScreen(initial: _pin)),
+        );
+        if (picked != null && mounted) {
+          setState(() {
+            _pin = picked.point;
+            // HAR baar naye pin ka pata Location field mein
+            final addr = (picked.address ?? "").trim();
+            if (addr.isNotEmpty) _locationController.text = addr;
+          });
+        }
+      },
+      child: Container(
+        width: double.infinity,
+        padding: EdgeInsets.symmetric(horizontal: 14.w, vertical: 14.h),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(14.r),
+          border: Border.all(color: has ? AppColors.green : AppColors.borderLight),
+        ),
+        child: Row(
+          children: [
+            Icon(has ? Icons.where_to_vote : Icons.add_location_alt_outlined,
+                color: has ? AppColors.green : AppColors.red),
+            SizedBox(width: 10.w),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    has ? "Location pinned" : "Set exact location on map",
+                    style: GoogleFonts.outfit(fontSize: 15.sp, fontWeight: FontWeight.w600, color: AppColors.heading),
+                  ),
+                  SizedBox(height: 2.h),
+                  Text(
+                    has
+                        ? "Pin: ${_pin!.latitude.toStringAsFixed(6)}, ${_pin!.longitude.toStringAsFixed(6)} · Tap to change\nStaff can check in within 150 m of this pin"
+                        : "Staff can check in only within 150 m of this pin",
+                    style: GoogleFonts.outfit(fontSize: 12.sp, color: AppColors.textSecondary),
+                  ),
+                ],
+              ),
+            ),
+            const Icon(Icons.chevron_right),
+          ],
+        ),
       ),
     );
   }

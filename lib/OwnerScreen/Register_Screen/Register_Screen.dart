@@ -462,7 +462,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                                   );
                                   if (response.status == true) {
                                     showSuccessSnackBar(
-                                      response.message ?? "Sucess",
+                                      response.message ?? "Success",
                                     );
                                     if (context.mounted) {
                                       Navigator.pushAndRemoveUntil(

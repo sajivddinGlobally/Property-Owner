@@ -64,6 +64,8 @@ class _ApiStateNetwork implements ApiStateNetwork {
     String? bedrooms,
     String? occupancyStatus,
     String? ownerSharePercent,
+    String? latitude,
+    String? longitude,
   ) async {
     final _extra = <String, dynamic>{};
     final queryParameters = <String, dynamic>{};
@@ -107,6 +109,12 @@ class _ApiStateNetwork implements ApiStateNetwork {
     }
     if (ownerSharePercent != null) {
       _data.fields.add(MapEntry('owner_share_percent', ownerSharePercent));
+    }
+    if (latitude != null) {
+      _data.fields.add(MapEntry('latitude', latitude));
+    }
+    if (longitude != null) {
+      _data.fields.add(MapEntry('longitude', longitude));
     }
     final _options = _setStreamType<CreatePropertyResModel>(
       Options(

@@ -76,6 +76,8 @@ class AuthService {
     String? bedrooms,
     String? occupancyStatus,
     String? ownerSharePercent,
+    double? latitude,
+    double? longitude,
   }) async {
     try {
       final file = image != null
@@ -99,6 +101,8 @@ class AuthService {
         bedrooms,
         occupancyStatus,
         ownerSharePercent,
+        latitude?.toStringAsFixed(7),
+        longitude?.toStringAsFixed(7),
       );
       log(response.toString());
       return response;
