@@ -13,7 +13,7 @@ import 'package:intl_phone_field/intl_phone_field.dart';
 import 'package:dio/dio.dart';
 import '../../core/AuthService/AuthServiceProvider.dart';
 import '../../core/AuthService/OtpApi.dart';
-import 'register_otp_screen.dart';
+import '../../core/widgets/register_phone_otp.dart';
 import 'PrivacyPolicyScreen.dart';
 import 'TermsAndConditionsScreen.dart';
 import 'provider/availableFlatsProvider.dart';
@@ -36,33 +36,53 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   bool isLoading = false;
   String? selectedFlatNameNumber;
 
-  // Mobile OTP verify ke baad ka token (register fail ho to dobara OTP na maange)
+  // OTP form ke andar (5 Dec 2026): India (+91) = Mobile + Email dono, bahar ka number = sirf Email.
+  // Verify ke baad ke token (register fail ho to dobara OTP na maange)
   String? _verifyToken;
   String? _verifiedPhone;
+  String? _emailToken;
+  String? _verifiedEmail;
+  String _dialCode = "91"; // IntlPhoneField ka country code
 
-  /// OTP verify hone ke baad account banao. true = account bana (Login par bhej diya).
-  Future<bool> _registerWithToken(
-    String token,
-    String phone10, {
-    bool fromOtpScreen = false,
-  }) async {
-    _verifyToken = token;
-    _verifiedPhone = phone10;
+  bool get _isIndia => OtpApi.isIndiaCode(_dialCode);
+
+  // Inline OTP boxes - reset ke liye
+  final GlobalKey<RegisterPhoneOtpState> _otpKey =
+      GlobalKey<RegisterPhoneOtpState>();
+  final GlobalKey<RegisterPhoneOtpState> _emailOtpKey =
+      GlobalKey<RegisterPhoneOtpState>();
+
+  bool _phoneVerifiedNow() {
+    if (!_isIndia) return true;
+    final p = OtpApi.normalizePhone(mobileController.text.trim());
+    return p != null && _verifyToken != null && _verifiedPhone == p;
+  }
+
+  bool _emailVerifiedNow() {
+    final e = OtpApi.normalizeEmail(emailController.text);
+    return e != null && _emailToken != null && _verifiedEmail == e;
+  }
+
+  /// Account banao. true = account bana (Login par bhej diya).
+  Future<bool> _register(String phoneForServer) async {
     try {
       final service = ref.read(authServiceProvider);
       final response = await service.register(
         name: nameController.text.trim(),
         email: emailController.text.trim(),
-        phone: mobileController.text.trim(),
+        phone: phoneForServer,
         password: passwordController.text.trim(),
         confirmPassword: confirmPasswordController.text.trim(),
         propertyNameNumber: "",
         role: 'property_owner',
-        phoneVerifyToken: token,
+        phoneVerifyToken: _isIndia ? _verifyToken : null,
+        emailVerifyToken: _emailToken,
       );
       if (response.status == true) {
         _verifyToken = null;
         _verifiedPhone = null;
+        _emailToken = null;
+        _verifiedEmail = null;
         showSuccessSnackBar(response.message ?? "Account created successfully");
         if (mounted) {
           Navigator.of(context).pushAndRemoveUntil(
@@ -74,19 +94,84 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
       }
     } catch (e) {
       log(e.toString());
-      // Token expire / number match nahi -> agli baar naya OTP
+      // Token expire / match nahi -> us field par dobara "Verify"
       if (e is DioException) {
         final data = e.response?.data;
         if (data is Map && data["otp_required"] == true) {
           _verifyToken = null;
           _verifiedPhone = null;
-          // OTP screen khula hai to band karo - user dobara submit karke naya OTP lega
-          if (fromOtpScreen && mounted) Navigator.of(context).pop();
+          _otpKey.currentState?.reset();
         }
+        if (data is Map && data["email_otp_required"] == true) {
+          _emailToken = null;
+          _verifiedEmail = null;
+          _emailOtpKey.currentState?.reset();
+        }
+        if (mounted) setState(() {});
       }
     }
     return false;
   }
+
+  /// CREATE ACCOUNT: form + terms + verified (India: mobile + email, bahar: email) -> account
+  Future<void> _createAccount({bool fromVerify = false}) async {
+    if (isLoading) return;
+    if (!_formKey.currentState!.validate()) {
+      if (fromVerify) {
+        showSuccessSnackBar("Verified. Please complete the form and tap Create Account.");
+      }
+      return;
+    }
+    if (ownerAgreeTerms == false) {
+      if (fromVerify) {
+        showSuccessSnackBar("Verified. Please accept the terms and tap Create Account.");
+      } else {
+        showErrorSnackBar("Please agree to the terms and conditions");
+      }
+      return;
+    }
+    final phoneForServer = OtpApi.phoneForServer(_dialCode, mobileController.text.trim());
+    if (phoneForServer == null) {
+      showErrorSnackBar("Please enter a valid mobile number");
+      return;
+    }
+    if (!_phoneVerifiedNow()) {
+      showErrorSnackBar("Please verify your mobile number first (tap Verify)");
+      return;
+    }
+    if (!_emailVerifiedNow()) {
+      showErrorSnackBar("Please verify your email first (tap Verify)");
+      return;
+    }
+    setState(() => isLoading = true);
+    try {
+      await _register(phoneForServer);
+    } finally {
+      if (mounted) setState(() => isLoading = false);
+    }
+  }
+
+  /// Ek verify hua: baaki bhi verified + form bhara -> account bana do
+  void _afterVerify(String what) {
+    if (!_phoneVerifiedNow() || !_emailVerifiedNow()) {
+      final pending = !_emailVerifiedNow() ? "email" : "mobile number";
+      showSuccessSnackBar("$what verified. Please verify your $pending too.");
+      return;
+    }
+    if (_formFilled()) {
+      _createAccount(fromVerify: true);
+    } else {
+      showSuccessSnackBar("$what verified. Please complete the form and tap Create Account.");
+    }
+  }
+
+  /// Baaki form bhara hai to verify hote hi account bana do
+  bool _formFilled() =>
+      nameController.text.trim().isNotEmpty &&
+      emailController.text.trim().isNotEmpty &&
+      passwordController.text.isNotEmpty &&
+      confirmPasswordController.text.isNotEmpty &&
+      ownerAgreeTerms;
 
   final TextEditingController nameController = TextEditingController();
   final TextEditingController mobileController = TextEditingController();
@@ -219,24 +304,66 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                     ),
                     SizedBox(height: 13.w),
                     fieldLabel("EMAIL ADDRESS"),
-                    customTextField(
-                      controller: emailController,
-                      hintText: "Enter Your Email Address",
-                      validator: (value) {
-                        if (value == null || value.isEmpty) {
-                          return "Please enter your email address";
-                        }
-                        if (!RegExp(r'^[^@]+@[^@]+\.[^@]+').hasMatch(value)) {
-                          return "Please enter a valid email address";
-                        }
-                        return null;
+                    // Email ke aage Verify -> OTP email par -> Verified (5 Dec 2026)
+                    RegisterPhoneOtp(
+                      key: _emailOtpKey,
+                      isEmail: true,
+                      phoneController: emailController,
+                      phoneField: customTextField(
+                        controller: emailController,
+                        hintText: "Enter Your Email Address",
+                        validator: (value) {
+                          if (value == null || value.isEmpty) {
+                            return "Please enter your email address";
+                          }
+                          if (!RegExp(r'^[^@]+@[^@]+\.[^@]+').hasMatch(value)) {
+                            return "Please enter a valid email address";
+                          }
+                          return null;
+                        },
+                      ),
+                      onVerified: (token, email) {
+                        setState(() {
+                          _emailToken = token;
+                          _verifiedEmail = email;
+                        });
+                        _afterVerify("Email");
                       },
+                      onUnverified: () => setState(() {
+                        _emailToken = null;
+                        _verifiedEmail = null;
+                      }),
                     ),
                     SizedBox(height: 13.w),
                     fieldLabel("MOBILE NUMBER"),
-                    customPhoneField(
-                      controller: mobileController,
-                      hintText: "Enter Your Mobile Number",
+                    // Mobile OTP form ke andar hi: Verify -> OTP -> Verified (5 Dec 2026)
+                    // Mobile OTP sirf India (+91). Bahar ka number = sirf email verify
+                    RegisterPhoneOtp(
+                      key: _otpKey,
+                      hidden: !_isIndia,
+                      hiddenNote:
+                          "Mobile OTP is only for Indian (+91) numbers. For other countries, your email will be verified.",
+                      phoneController: mobileController,
+                      phoneField: customPhoneField(
+                        controller: mobileController,
+                        hintText: "Enter Your Mobile Number",
+                        onCountryChanged: (dial) {
+                          if (dial != _dialCode) {
+                            setState(() => _dialCode = dial);
+                          }
+                        },
+                      ),
+                      onVerified: (token, phone10) {
+                        setState(() {
+                          _verifyToken = token;
+                          _verifiedPhone = phone10;
+                        });
+                        _afterVerify("Mobile number");
+                      },
+                      onUnverified: () => setState(() {
+                        _verifyToken = null;
+                        _verifiedPhone = null;
+                      }),
                     ),
                     SizedBox(height: 13.w),
                     fieldLabel("PASSWORD"),
@@ -487,85 +614,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                       width: double.infinity,
                       height: 40.h,
                       child: ElevatedButton(
-                        onPressed: isLoading
-                            ? null
-                            : () async {
-                                if (!_formKey.currentState!.validate()) {
-                                  return;
-                                }
-                                if (ownerAgreeTerms == false) {
-                                  showErrorSnackBar(
-                                    "Please agree to the terms and conditions",
-                                  );
-                                  return;
-                                }
-                                // Mobile OTP (2 Dec 2026): pehle number verify, phir account
-                                final phone10 = OtpApi.normalizePhone(
-                                  mobileController.text.trim(),
-                                );
-                                if (phone10 == null) {
-                                  showErrorSnackBar(
-                                    "OTP verification works with Indian (+91) mobile numbers only",
-                                  );
-                                  return;
-                                }
-                                try {
-                                  setState(() {
-                                    isLoading = true;
-                                  });
-                                  // Number pehle hi verify (aur badla nahi) -> seedha account
-                                  if (_verifyToken != null &&
-                                      _verifiedPhone == phone10) {
-                                    await _registerWithToken(
-                                      _verifyToken!,
-                                      phone10,
-                                    );
-                                    return;
-                                  }
-                                  final res = await ref
-                                      .read(otpApiProvider)
-                                      .registerSendOtp(phone10);
-                                  if (res["status"] == true &&
-                                      context.mounted) {
-                                    final data = otpData(res);
-                                    showSuccessSnackBar(
-                                      res["message"]?.toString() ?? "OTP sent",
-                                    );
-                                    Navigator.push(
-                                      context,
-                                      CupertinoPageRoute(
-                                        builder: (context) => RegisterOtpScreen(
-                                          phone: phone10,
-                                          phoneMasked:
-                                              data["phone_masked"]
-                                                  ?.toString() ??
-                                              "+91 $phone10",
-                                          resendAfter: otpInt(
-                                            data["resend_after"],
-                                            30,
-                                          ),
-                                          debugOtp: data["debug_otp"]
-                                              ?.toString(),
-                                          onVerified: (token) =>
-                                              _registerWithToken(
-                                                token,
-                                                phone10,
-                                                fromOtpScreen: true,
-                                              ),
-                                        ),
-                                      ),
-                                    );
-                                  }
-                                } catch (e) {
-                                  log(e.toString());
-                                } finally {
-                                  if (mounted) {
-                                    setState(() {
-                                      isLoading = false;
-                                    });
-                                  }
-                                }
-                              },
+                        onPressed: isLoading ? null : () => _createAccount(),
                         style: ElevatedButton.styleFrom(
                           backgroundColor: const Color(0xFF101C16),
                           elevation: 0,
@@ -690,10 +739,12 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   Widget customPhoneField({
     required TextEditingController controller,
     required String hintText,
+    ValueChanged<String>? onCountryChanged,
   }) {
     return IntlPhoneField(
       controller: controller,
       initialCountryCode: 'IN',
+      onCountryChanged: (country) => onCountryChanged?.call(country.dialCode),
       cursorColor: const Color(0xff101C16),
       textAlignVertical: TextAlignVertical.center,
       autovalidateMode: AutovalidateMode.onUserInteraction,
@@ -722,8 +773,13 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
         if (phone == null || phone.number.trim().isEmpty) {
           return "Please enter your mobile number";
         }
-        if (!RegExp(r'^[0-9]{10}$').hasMatch(phone.number.trim())) {
+        // India: 10 digit. Bahar: country ke hisaab se (6-14 digit)
+        final isIndia = OtpApi.isIndiaCode(phone.countryCode);
+        if (isIndia && !RegExp(r'^[0-9]{10}$').hasMatch(phone.number.trim())) {
           return "Please enter a valid 10-digit mobile number";
+        }
+        if (!isIndia && !RegExp(r'^[0-9]{6,14}$').hasMatch(phone.number.trim())) {
+          return "Please enter a valid mobile number";
         }
         return null;
       },

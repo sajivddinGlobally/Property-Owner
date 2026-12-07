@@ -24,6 +24,8 @@ class ChangePhoneScreen extends ConsumerStatefulWidget {
 
 class _ChangePhoneScreenState extends ConsumerState<ChangePhoneScreen> {
   final TextEditingController phoneController = TextEditingController();
+  // Country code (5 Dec 2026): +91 = OTP naye number par SMS, bahar ka = OTP account ki email par
+  final TextEditingController dialController = TextEditingController(text: "+91");
   final TextEditingController otpController = TextEditingController();
   bool otpStep = false;
   bool isSending = false;
@@ -38,6 +40,7 @@ class _ChangePhoneScreenState extends ConsumerState<ChangePhoneScreen> {
   void dispose() {
     timer?.cancel();
     phoneController.dispose();
+    dialController.dispose();
     otpController.dispose();
     super.dispose();
   }
@@ -58,10 +61,11 @@ class _ChangePhoneScreenState extends ConsumerState<ChangePhoneScreen> {
     });
   }
 
-  Future<void> sendOtp() async {
-    final p = OtpApi.normalizePhone(phoneController.text.trim());
+  /// [again] = Resend: pehle bheja hua number hi
+  Future<void> sendOtp([String? again]) async {
+    final p = again ?? OtpApi.phoneForServer(dialController.text, phoneController.text.trim());
     if (p == null) {
-      showErrorSnackBar("Please enter a valid 10-digit mobile number");
+      showErrorSnackBar("Please enter a valid mobile number with country code");
       return;
     }
     setState(() => isSending = true);
@@ -72,7 +76,7 @@ class _ChangePhoneScreenState extends ConsumerState<ChangePhoneScreen> {
         otpController.clear();
         setState(() {
           phone10 = p;
-          phoneMasked = data["phone_masked"]?.toString() ?? "+91 $p";
+          phoneMasked = (data["email_masked"] ?? data["phone_masked"])?.toString() ?? p;
           debugOtp = data["debug_otp"]?.toString();
           otpStep = true;
         });
@@ -167,26 +171,43 @@ class _ChangePhoneScreenState extends ConsumerState<ChangePhoneScreen> {
               if (!otpStep) ...[
                 Text("New Mobile Number", style: _label()),
                 SizedBox(height: 7.h),
-                TextField(
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    SizedBox(
+                      width: 78.w,
+                      child: TextField(
+                        controller: dialController,
+                        keyboardType: TextInputType.phone,
+                        inputFormatters: [LengthLimitingTextInputFormatter(5)],
+                        style: GoogleFonts.outfit(fontSize: 18.sp, fontWeight: FontWeight.w600, color: const Color(0xff101C16)),
+                        decoration: InputDecoration(
+                          contentPadding: EdgeInsets.symmetric(horizontal: 10.w, vertical: 14.h),
+                          enabledBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(6.r),
+                            borderSide: const BorderSide(color: Color.fromRGBO(16, 28, 22, 0.3)),
+                          ),
+                          focusedBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(6.r),
+                            borderSide: BorderSide(color: AppColors.heading, width: 1.4),
+                          ),
+                        ),
+                      ),
+                    ),
+                    SizedBox(width: 8.w),
+                    Expanded(
+                child: TextField(
                   controller: phoneController,
                   autofocus: true,
                   keyboardType: TextInputType.phone,
                   inputFormatters: [
                     FilteringTextInputFormatter.digitsOnly,
-                    LengthLimitingTextInputFormatter(10),
+                    LengthLimitingTextInputFormatter(14),
                   ],
                   style: GoogleFonts.outfit(fontSize: 18.sp, fontWeight: FontWeight.w500, color: const Color(0xff101C16)),
                   decoration: InputDecoration(
                     hintText: "Enter new mobile number",
                     hintStyle: GoogleFonts.outfit(fontSize: 16.sp, color: const Color.fromRGBO(0, 0, 0, 0.4)),
-                    prefixIcon: Padding(
-                      padding: EdgeInsets.only(left: 12.w, right: 8.w),
-                      child: Text(
-                        "+91",
-                        style: GoogleFonts.outfit(fontSize: 18.sp, fontWeight: FontWeight.w600, color: const Color(0xff101C16)),
-                      ),
-                    ),
-                    prefixIconConstraints: const BoxConstraints(minWidth: 0, minHeight: 0),
                     contentPadding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 14.h),
                     enabledBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(6.r),
@@ -198,9 +219,12 @@ class _ChangePhoneScreenState extends ConsumerState<ChangePhoneScreen> {
                     ),
                   ),
                 ),
+                    ),
+                  ],
+                ),
                 SizedBox(height: 10.h),
                 Text(
-                  "We will send a 6-digit OTP to this number.",
+                  "Indian (+91) number: OTP comes on the new number. Outside India: OTP comes to your registered email.",
                   style: GoogleFonts.outfit(fontSize: 13.sp, color: const Color(0xff26332D)),
                 ),
               ] else ...[
@@ -248,10 +272,7 @@ class _ChangePhoneScreenState extends ConsumerState<ChangePhoneScreen> {
                         : GestureDetector(
                             onTap: isSending
                                 ? null
-                                : () {
-                                    phoneController.text = phone10;
-                                    sendOtp();
-                                  },
+                                : () => sendOtp(phone10), // wahi number dobara
                             child: Text(
                               isSending ? "Sending..." : "Resend OTP",
                               style: GoogleFonts.outfit(fontSize: 14.sp, fontWeight: FontWeight.w600, color: const Color(0xff101C16)),

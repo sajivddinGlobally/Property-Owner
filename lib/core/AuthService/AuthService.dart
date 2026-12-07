@@ -120,6 +120,7 @@ class AuthService {
     required String propertyNameNumber,
     required String confirmPassword,
     String? phoneVerifyToken,
+    String? emailVerifyToken, // email OTP (5 Dec 2026)
   }) async {
     try {
       final body = RegisterBodyModel(
@@ -131,6 +132,7 @@ class AuthService {
         propertyNameNumber: propertyNameNumber,
         confirmPassword: confirmPassword,
         phoneVerifyToken: phoneVerifyToken,
+        emailVerifyToken: emailVerifyToken,
       );
       final response = await api.register(body);
       return response;

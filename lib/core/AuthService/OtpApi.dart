@@ -21,6 +21,26 @@ class OtpApi {
     return RegExp(r'^[6-9]\d{9}$').hasMatch(d) ? d : null;
   }
 
+  /// Sahi email -> lowercase, warna null (5 Dec 2026)
+  static String? normalizeEmail(String raw) {
+    final e = raw.trim().toLowerCase();
+    return RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(e) ? e : null;
+  }
+
+  /// Country code (jaise "91" / "+971") se India hai?
+  static bool isIndiaCode(String dialCode) =>
+      dialCode.replaceAll(RegExp(r'\D'), '') == '91';
+
+  /// Server ko bhejne wala number: India -> 10 digit, bahar -> "+<code><number>". Galat -> null
+  static String? phoneForServer(String dialCode, String number) {
+    final code = dialCode.replaceAll(RegExp(r'\D'), '');
+    final n = number.replaceAll(RegExp(r'\D'), '');
+    if (code.isEmpty || code == '91') return normalizePhone(n);
+    final full = "$code$n";
+    if (n.length < 6 || !RegExp(r'^[1-9]\d{7,14}$').hasMatch(full)) return null;
+    return "+$full";
+  }
+
   Future<Map<String, dynamic>> _post(String path, Map<String, dynamic> body) async {
     final res = await dio.post("$kOtpApiBase$path", data: body);
     final data = res.data;
@@ -35,8 +55,15 @@ class OtpApi {
   Future<Map<String, dynamic>> registerVerifyOtp(String phone, String otp) =>
       _post("/auth/register/verify-otp", {"phone": phone, "otp": otp});
 
+  // ---------------- Register: Email OTP (5 Dec 2026) ----------------
+  Future<Map<String, dynamic>> registerEmailSendOtp(String email) =>
+      _post("/auth/register/email/send-otp", {"email": email});
+
+  Future<Map<String, dynamic>> registerEmailVerifyOtp(String email, String otp) =>
+      _post("/auth/register/email/verify-otp", {"email": email, "otp": otp});
+
   // ---------------- Profile: mobile number change (login zaroori, 4 Dec 2026) ----------------
-  /// Naye number par OTP
+  /// Naye number par OTP (bahar ka number "+971..." ho to OTP account ki email par jaata hai)
   Future<Map<String, dynamic>> phoneChangeSendOtp(String phone) =>
       _post("/auth/phone/send-otp", {"phone": phone});
 
@@ -45,11 +72,15 @@ class OtpApi {
       _post("/auth/phone/verify-otp", {"phone": phone, "otp": otp});
 
   // ---------------- Forgot Password ----------------
-  Future<Map<String, dynamic>> forgotSendOtp(String phone) =>
-      _post("/auth/forgot-password", {"phone": phone});
+  // id = Indian mobile (SMS OTP) ya email (Email OTP - 5 Dec 2026)
+  static Map<String, dynamic> _idBody(String id) =>
+      id.contains("@") ? {"email": id.trim().toLowerCase()} : {"phone": id};
 
-  Future<Map<String, dynamic>> forgotVerifyOtp(String phone, String otp) =>
-      _post("/auth/verify-otp", {"phone": phone, "otp": otp});
+  Future<Map<String, dynamic>> forgotSendOtp(String id) =>
+      _post("/auth/forgot-password", _idBody(id));
+
+  Future<Map<String, dynamic>> forgotVerifyOtp(String id, String otp) =>
+      _post("/auth/verify-otp", {..._idBody(id), "otp": otp});
 
   Future<Map<String, dynamic>> resetPassword({
     required String phone,

@@ -172,7 +172,7 @@ class _VerifyOtpScreenState extends ConsumerState<VerifyOtpScreen> {
             ),
             SizedBox(height: 16.h),
             Text(
-              "VERIFY YOUR NUMBER",
+              "VERIFY OTP",
               style: GoogleFonts.outfit(
                 fontSize: 22.sp,
                 fontWeight: FontWeight.w700,

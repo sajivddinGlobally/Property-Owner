@@ -62,7 +62,7 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
         ),
         SizedBox(height: 6.h),
         Text(
-          "This mobile number is linked to ${accounts.length} accounts. Choose the one you want to reset.",
+          "This ${widget.email.contains("@") ? "email" : "mobile number"} is linked to ${accounts.length} accounts. Choose the one you want to reset.",
           style: GoogleFonts.outfit(
             fontWeight: FontWeight.w500,
             color: const Color(0xff26332D),
