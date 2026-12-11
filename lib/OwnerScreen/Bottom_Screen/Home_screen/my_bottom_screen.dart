@@ -25,6 +25,7 @@ import 'package:svg_flutter/svg_flutter.dart';
 import '../../bookin_screen/OwnerBookingsScreen.dart';
 import 'Provider/getPropertyListProvider.dart';
 import 'Provider/selectedPropertyProvider.dart';
+import 'package:property_care/OwnerScreen/Bottom_Screen/Home_screen/AddPropertyFormScreen.dart';
 
 class MyBottomScreen extends StatefulWidget {
   const MyBottomScreen({super.key});
@@ -196,6 +197,32 @@ class HomeScreen extends ConsumerStatefulWidget {
 }
 
 class _HomeScreenState extends ConsumerState<HomeScreen> {
+  // Admin ne owner ki property hata di (9 Dec 2026): server "no_property" bhejta hai ->
+  // purani saved property saaf karke Add Property form par bhejo (logout nahi).
+  bool _redirectingToAddProperty = false;
+
+  void _goToAddPropertyForm() {
+    if (_redirectingToAddProperty) return;
+    _redirectingToAddProperty = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      try {
+        final box = Hive.box("userdata");
+        await box.delete("property_name_number");
+        await box.delete("unit_number");
+      } catch (e) {
+        log("No property cleanup error: $e");
+      }
+      persistSelectedPropertyId(null);
+      if (!mounted) return;
+      ref.read(selectedPropertyIdProvider.notifier).state = null;
+      ref.invalidate(getPropertyListProvider);
+      Navigator.of(context, rootNavigator: true).pushAndRemoveUntil(
+        CupertinoPageRoute(builder: (context) => const AddPropertyFormScreen()),
+        (route) => false,
+      );
+    });
+  }
+
   void showPropertyPopup() {
     showModalBottomSheet(
       context: context,
@@ -600,6 +627,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       ),
       body: getOnwerDashboardState.when(
         data: (ownerDashboard) {
+          if (ownerDashboard.data?.approvalStatus == 'no_property' &&
+              ownerDashboard.data?.property == null) {
+            _goToAddPropertyForm();
+            return Center(
+              child: CircularProgressIndicator(color: AppColors.heading),
+            );
+          }
           final bool isPending =
               ownerDashboard.data?.activeDashboard == false ||
               ownerDashboard.data?.isApproved == false;

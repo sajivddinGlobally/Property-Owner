@@ -324,10 +324,7 @@ class _AddTenantScreenState extends ConsumerState<AddTenantScreen> {
       showErrorSnackBar("Please select move-in date");
       return;
     }
-    if (moveOutDate == null) {
-      showErrorSnackBar("Please select expected move-out date");
-      return;
-    }
+    // Expected move-out optional (9 Dec 2026): tenant kab jayega pehle se pata nahi hota
     if (monthlyRent.isEmpty) {
       showErrorSnackBar("Please enter monthly rent");
       return;
@@ -361,7 +358,9 @@ class _AddTenantScreenState extends ConsumerState<AddTenantScreen> {
           monthlyRent: monthlyRent,
           securityDeposit: securityDeposit,
           moveInDate: DateFormat("yyyy-MM-dd").format(moveInDate!),
-          moveOutDate: DateFormat("yyyy-MM-dd").format(moveOutDate!),
+          moveOutDate: moveOutDate == null
+              ? ""
+              : DateFormat("yyyy-MM-dd").format(moveOutDate!),
           tenantStatus: tenantStatus,
           tenantType: tenantType,
           image: imageFile,
@@ -378,7 +377,9 @@ class _AddTenantScreenState extends ConsumerState<AddTenantScreen> {
           monthlyRent: monthlyRent,
           securityDeposit: securityDeposit,
           moveInDate: DateFormat("yyyy-MM-dd").format(moveInDate!),
-          moveOutDate: DateFormat("yyyy-MM-dd").format(moveOutDate!),
+          moveOutDate: moveOutDate == null
+              ? ""
+              : DateFormat("yyyy-MM-dd").format(moveOutDate!),
           tenantStatus: tenantStatus,
           tenantType: tenantType,
           image: imageFile,
@@ -832,7 +833,9 @@ class _AddTenantScreenState extends ConsumerState<AddTenantScreen> {
                                 borderRadius: BorderRadius.circular(5.r),
                               ),
                               child: Text(
-                                formatDate(moveOutDate),
+                                moveOutDate == null
+                                    ? "Optional"
+                                    : formatDate(moveOutDate),
                                 style: GoogleFonts.inter(
                                   fontSize: 15.sp,
                                   fontWeight: FontWeight.w500,

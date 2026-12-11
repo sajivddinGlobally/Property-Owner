@@ -1197,7 +1197,7 @@ class _CreateServiceRequestState extends ConsumerState<CreateServiceRequest> {
                       );
                       Navigator.pop(context);
                     } catch (e) {
-                      showErrorSnackBar("Failed to submit request.");
+                      showErrorSnackBar(apiErrorMessage(e, "Failed to submit request."));
                     } finally {
                       setState(() {
                         isLoading = false;

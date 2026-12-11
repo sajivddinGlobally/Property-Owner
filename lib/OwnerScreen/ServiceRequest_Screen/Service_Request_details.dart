@@ -669,25 +669,7 @@ class _ServiceRequestDetailsState extends ConsumerState<ServiceRequestDetails> {
                                 ),
                               ],
                             ),
-                            Spacer(),
-                            Container(
-                              width: 46.w,
-                              height: 46.w,
-                              decoration: BoxDecoration(
-                                borderRadius: BorderRadius.circular(4.4),
-                                border: Border.all(
-                                  color: Color(0xFF101C16),
-                                  width: 1.w,
-                                ),
-                              ),
-                              child: Center(
-                                child: Icon(
-                                  Icons.call_outlined,
-                                  color: Color(0xFF101C16),
-                                  size: 20.sp,
-                                ),
-                              ),
-                            ),
+                            // Call icon hata diya (9 Dec 2026)
                           ],
                         ),
                       ),

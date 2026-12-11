@@ -8,6 +8,7 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:pinput/pinput.dart';
 import 'package:property_care/core/AuthService/OtpApi.dart';
+import 'package:property_care/core/widgets/country_code_picker_box.dart';
 import 'package:property_care/core/Utils/showMessage.dart';
 import 'package:property_care/core/constant/appColor.dart';
 
@@ -174,25 +175,10 @@ class _ChangePhoneScreenState extends ConsumerState<ChangePhoneScreen> {
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    SizedBox(
-                      width: 78.w,
-                      child: TextField(
-                        controller: dialController,
-                        keyboardType: TextInputType.phone,
-                        inputFormatters: [LengthLimitingTextInputFormatter(5)],
-                        style: GoogleFonts.outfit(fontSize: 18.sp, fontWeight: FontWeight.w600, color: const Color(0xff101C16)),
-                        decoration: InputDecoration(
-                          contentPadding: EdgeInsets.symmetric(horizontal: 10.w, vertical: 14.h),
-                          enabledBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(6.r),
-                            borderSide: const BorderSide(color: Color.fromRGBO(16, 28, 22, 0.3)),
-                          ),
-                          focusedBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(6.r),
-                            borderSide: BorderSide(color: AppColors.heading, width: 1.4),
-                          ),
-                        ),
-                      ),
+                    // Country code library (9 Dec 2026): flag + search ke saath list
+                    CountryCodePickerBox(
+                      controller: dialController,
+                      height: 52.h,
                     ),
                     SizedBox(width: 8.w),
                     Expanded(

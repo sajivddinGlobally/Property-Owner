@@ -335,27 +335,7 @@ class _PropertyStatusScreenState extends ConsumerState<PropertyStatusScreen> {
                           letterSpacing: -0.2,
                         ),
                       ),
-                      Spacer(),
-                      InkWell(
-                        onTap: () {
-                          Navigator.push(
-                            context,
-                            CupertinoPageRoute(
-                              builder: (context) =>
-                                  const ServiceRequestScreen(),
-                            ),
-                          );
-                        },
-                        child: Text(
-                          "View All",
-                          style: GoogleFonts.outfit(
-                            fontWeight: FontWeight.w500,
-                            color: AppColors.heading,
-                            fontSize: 17.sp,
-                            letterSpacing: -0.2,
-                          ),
-                        ),
-                      ),
+                      // "View All" hataya (client) - har card khud apni list kholta hai
                     ],
                   ),
                   SizedBox(height: 16.h),
@@ -418,12 +398,14 @@ class _PropertyStatusScreenState extends ConsumerState<PropertyStatusScreen> {
                         icon: Icons.check,
                         value: "${data.currentStatus?.completedWork ?? 0}",
                         title: "Completed Work",
+                        // Completed Work = Resolved service requests (count bhi wahi) -> Resolved list
                         onTap: () {
                           Navigator.push(
                             context,
                             CupertinoPageRoute(
-                              builder: (context) =>
-                                  const MaintenancehistoryScreen(),
+                              builder: (context) => const ServiceRequestScreen(
+                                initialStatus: "resolved",
+                              ),
                             ),
                           );
                         },

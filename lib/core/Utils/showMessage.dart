@@ -1,3 +1,4 @@
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -62,4 +63,15 @@ void showErrorSnackBar(String message) {
       duration: const Duration(seconds: 3),
     ),
   );
+}
+
+/// Server ka asli message (jaise "property pending approval hai") - na mile to fallback
+String apiErrorMessage(Object e, String fallback) {
+  if (e is DioException) {
+    final data = e.response?.data;
+    if (data is Map && data['message'] is String && (data['message'] as String).trim().isNotEmpty) {
+      return data['message'] as String;
+    }
+  }
+  return fallback;
 }

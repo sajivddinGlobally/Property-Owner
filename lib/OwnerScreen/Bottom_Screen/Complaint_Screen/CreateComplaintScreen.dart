@@ -853,7 +853,7 @@ class _CreateComplaintScreenState extends ConsumerState<CreateComplaintScreen> {
                         _showSuccessDialog(priorities[selectedPriority]);
                       }
                     } catch (e) {
-                      showErrorSnackBar("Failed to submit Complaint.");
+                      showErrorSnackBar(apiErrorMessage(e, "Failed to submit Complaint."));
                     } finally {
                       if (mounted) {
                         setState(() {

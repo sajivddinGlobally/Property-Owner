@@ -739,6 +739,11 @@ class _MaintenancePaymentStatusState
               property?.badgeStatus?.toLowerCase() == "unpaid" ||
               currentStatus?.paymentStatus?.toLowerCase() == "pending" ||
               currentStatus?.paymentStatus?.toLowerCase() == "unpaid";
+          // Abhi koi bill nahi (ya property approval baaki) -> hara "Paid" rang nahi, saada rang
+          final bool noBills = monthlyRecords.isEmpty;
+          final Color badgeColor = noBills
+              ? AppColors.heading
+              : (isUnpaid ? Colors.red : const Color(0xff24B06A));
 
           return SingleChildScrollView(
             child: Padding(
@@ -804,9 +809,7 @@ class _MaintenancePaymentStatusState
                               ),
                               decoration: BoxDecoration(
                                 border: Border.all(
-                                  color: isUnpaid
-                                      ? Colors.red
-                                      : const Color(0xff24B06A),
+                                  color: badgeColor,
                                   width: 1,
                                 ),
                                 borderRadius: BorderRadius.circular(50.r),
@@ -816,9 +819,7 @@ class _MaintenancePaymentStatusState
                                 style: GoogleFonts.outfit(
                                   fontSize: 16.sp,
                                   fontWeight: FontWeight.w500,
-                                  color: isUnpaid
-                                      ? Colors.red
-                                      : const Color(0xff24B06A),
+                                  color: badgeColor,
                                   letterSpacing: -0.2,
                                 ),
                               ),
@@ -892,8 +893,9 @@ class _MaintenancePaymentStatusState
                         _documentRow(
                           title: "Payment Status",
                           value: currentStatus?.paymentStatus ?? "N/A",
-                          color:
-                              currentStatus?.paymentStatus?.toLowerCase() ==
+                          color: noBills
+                              ? AppColors.heading
+                              : currentStatus?.paymentStatus?.toLowerCase() ==
                                   "paid"
                               ? const Color(0xff24B06A)
                               : const Color(0xffFBE414),
